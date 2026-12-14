@@ -112,15 +112,22 @@ panel_sites <- c(list(sites_all),
 # check: number of sites in each panel (should differ between groups)
 print(tibble(panel = panel_titles, n_points = map_int(panel_sites, nrow)))
 
-# panels A-G plus one space for the legend shared by all panels
-# (the legend fills the space after the last map)
-combine_panels <- function(panels, ncol = 4){
-  wrap_plots(c(panels, list(guide_area())), ncol = ncol) +
+# CHANGED: map A (all groups) larger than the others: it takes 2 rows x 2 columns,
+# B-G are smaller, 3 per row; one legend for all maps, below the figure
+fig_design <- "
+AABCD
+AAEFG
+"
+
+combine_panels <- function(panels){
+  wrap_plots(panels, design = fig_design) +
     plot_layout(guides = "collect") &
     theme(plot.title = element_text(size = 10, face = "bold", margin = margin(0, 0, 2, 0)),
           plot.margin = margin(2, 4, 2, 2), # small margins around each map
-          legend.box = "vertical",
-          legend.box.just = "left")
+          legend.position = "bottom",       # CHANGED: legend below the maps
+          legend.box = "horizontal",        # the three legends side by side
+          legend.box.just = "top",
+          legend.direction = "vertical")    # items of each legend stacked
 }
 
 # north arrow and scale bar (panel A only)
@@ -137,13 +144,13 @@ map_annotations <- function(){
 
 # reads the current forest layer (raster or vector)
 read_forest_now <- function(path, af_v, forest_values, max_cells = 1e6){
-
+  
   if(grepl("\\.tiff?$", path, ignore.case = TRUE)){
     r <- rast(path)
-
+    
     # read only the Atlantic Forest extent, without copying the 30 m raster
     window(r) <- ext(project(af_v, crs(r)))
-
+    
     # coarser grid for mapping (a 30 m raster is too large to draw):
     # share of forest pixels in each coarse cell, computed in a single pass
     fact <- ceiling(sqrt(ncell(r) / max_cells))
@@ -153,21 +160,21 @@ read_forest_now <- function(path, af_v, forest_values, max_cells = 1e6){
     } else {
       r <- r %in% forest_values
     }
-
+    
     r <- project(r, crs(af_v), method = "near") %>%
       mask(af_v)
-
+    
     df <- as.data.frame(r, xy = TRUE)
     names(df)[3] <- "forest"
     df <- df %>% filter(forest >= 0.5) # forest when most of the cell was forest
-
+    
     list(type = "raster", data = df)
-
+    
   } else {
     v <- read_sf(path) %>%
       st_transform(crs = st_crs(af_v)) %>%
       st_intersection(st_union(st_as_sf(af_v)))
-
+    
     list(type = "vector", data = v)
   }
 }
@@ -188,16 +195,15 @@ if(forest_now$type == "raster"){
 # Figure - Sampling sites: A) all groups, B-G) each taxonomic group ----
 
 # point size in each map (smaller than in a single large map, so points do not merge)
-point_size <- 0.8
+point_size <- 1.5
 
 # map: original extent, current remnants and sampling sites
 sites_map <- function(points, title){
   ggplot() +
     geom_sf(data = af, aes(fill = forest_labels[1]), color = NA) +
     forest_layer +
-    # CHANGED: shape 21 = circle with outline; fill = orange, color = black outline, stroke = outline width
     geom_sf(data = points, aes(shape = "Sampling sites"), size = point_size,
-            fill = "#f1a340", color = "black", stroke = 0.2, alpha = 0.5) +
+            fill = "#d7191c", color = "black", stroke = 0.1) +
     boundary_layers() +
     scale_fill_manual(name = "Atlantic Forest", values = forest_colors, breaks = forest_labels) +
     scale_shape_manual(name = NULL, values = c("Sampling sites" = 21)) + # CHANGED: 19 -> 21
@@ -205,8 +211,7 @@ sites_map <- function(points, title){
     scale_y_continuous(breaks = seq(-30, 0, by = 10)) +
     guides(fill = guide_legend(order = 1),
            # CHANGED: legend point opaque and larger (the map points are transparent and small)
-           shape = guide_legend(order = 2, override.aes = list(size = 3, alpha = 1, fill = "#f1a340",
-                                                               color = "black", stroke = 0.4)),
+           shape = guide_legend(order = 2, override.aes = list(size = 3, alpha = 1, fill = "#d7191c", color = "black", stroke = 0.4)),
            color = guide_legend(order = 3),
            linetype = guide_legend(order = 3),   # same order as color: one legend for the boundaries
            linewidth = guide_legend(order = 3)) +
@@ -220,17 +225,16 @@ fig_titles <- paste0(LETTERS[seq_along(panel_titles)], ") ", panel_titles)
 fig_panels <- map2(panel_sites, fig_titles, sites_map)
 fig_panels[[1]] <- fig_panels[[1]] + map_annotations()
 
-# coordinates only on the outer maps (left column and maps with nothing below);
-# inner maps keep the ticks, without the numbers
-fig_ncol <- 4
-for(i in seq_along(fig_panels)){
-  first_col <- (i - 1) %% fig_ncol == 0
-  no_map_below <- i > length(fig_panels) - fig_ncol
-  if(!first_col) fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.y = element_blank())
-  if(!no_map_below) fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.x = element_blank())
+# CHANGED: map A keeps the coordinates on both axes and a larger title;
+# small maps (B-G): latitude numbers hidden, longitude only on the bottom row (E-G)
+fig_panels[[1]] <- fig_panels[[1]] +
+  theme(plot.title = element_text(size = 12, face = "bold"))
+for(i in 2:length(fig_panels)){
+  fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.y = element_blank())
+  if(i <= 4) fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.x = element_blank())
 }
 
-fig_sites <- combine_panels(fig_panels, ncol = fig_ncol) # 2 rows x 4 columns, legend in the 8th space
+fig_sites <- combine_panels(fig_panels) # A large on the left, B-G on the right, legend below
 fig_sites
 
 ggsave("Fig/Fig1_Sampling_sites.png", fig_sites, width = 12, height = 8, dpi = 600)
