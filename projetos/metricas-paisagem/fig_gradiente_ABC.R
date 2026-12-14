@@ -11,7 +11,11 @@ cover_scale <- scale_fill_gradient(
   low = "#E5F5E0",
   high = "#006D2C",
   limits = c(0, 100),
-  breaks = seq(0, 100, 25)
+  breaks = seq(0, 100, 25),
+  # CHANGED: tall, thin color bar, with the title above it
+  guide = guide_colorbar(title.position = "top",
+                         barheight = unit(6, "cm"),
+                         barwidth = unit(0.4, "cm"))
 )
 
 ### Fig 1 (A) - Distribution of sites along the forest cover gradient ----
@@ -71,8 +75,10 @@ fig_combined <- fig1 / (fig4a | fig4b) +
   plot_annotation(tag_levels = "A") +
   plot_layout(guides = "collect") &   # identical scales -> one legend for the whole figure
   theme(plot.tag = element_text(size = 12, face = "bold", family = "arial"),
+        legend.position = "right",           # CHANGED: legend on the right of the whole figure
+        legend.justification = "center",     # vertically centred
         legend.title = element_text(size = 9, family = "arial"),
         legend.text = element_text(size = 8, family = "arial"))
 fig_combined
 
-ggsave("./Results/Figures/fig_combined.png", fig_combined, width = 8.5, height = 7, dpi = 300, bg = "white")
+ggsave("./Results/Figures/fig_combined.png", fig_combined, width = 9, height = 7, dpi = 300, bg = "white")
