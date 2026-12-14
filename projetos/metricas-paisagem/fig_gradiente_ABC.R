@@ -1,7 +1,54 @@
-# Figure A-C: sites along the forest cover gradient (A) and forest configuration (B, C)
-# Needs the object "composition" from analise_perfil_paisagens.R (Steps 1-2)
+# Figure A-C: sampling sites along the forest cover gradient (A)
+# and forest configuration (B: edge density, C: number of forest patches)
+# Input: ./Results/lsm.csv (one row per site and class; output of metricas_paisagem.R)
 
+library(tidyverse)
 library(patchwork) # install.packages("patchwork")
+
+dir_output <- "./Results"
+dir.create(file.path(dir_output, "Figures"), showWarnings = FALSE, recursive = TRUE)
+
+## Step 1 - Loading data ----
+
+lsm <- read_csv("./Results/lsm.csv")
+glimpse(lsm)
+
+# Class names (reclassification of metricas_paisagem.R)
+class_names <- tibble(
+  class = c(1, 3, 4, 2, 5),
+  class_name = c("Forest", "Farming", "Non vegetated", "Herbaceous or Shrubby Vegetation", "Water")
+) %>%
+  mutate(class_name = factor(class_name, levels = class_name)) # stack order of the figures
+
+## Step 2 - Site table: one row per site and class (absent class = 0%) ----
+
+sites <- lsm %>%
+  distinct(id_unique, datasetId, siteId, yearStart)
+
+# forest cover of each site = pland of class 1
+forest <- lsm %>%
+  filter(class == 1) %>%
+  select(id_unique, forest_cover = pland)
+
+composition <- lsm %>%
+  select(id_unique, class, pland, ed, np) %>%
+  complete(id_unique, class = class_names$class, fill = list(pland = 0, ed = 0, np = 0)) %>%
+  left_join(class_names, by = "class") %>%
+  left_join(forest, by = "id_unique") %>%
+  left_join(sites, by = "id_unique")
+
+# check: pland of each site sums to 100
+composition %>%
+  group_by(id_unique) %>%
+  summarise(total = sum(pland)) %>%
+  summary()
+
+# forest cover classes (10% bins)
+composition <- composition %>%
+  mutate(forest_bin = cut(forest_cover, breaks = seq(0, 100, 10), include.lowest = TRUE,
+                          labels = paste0(seq(0, 90, 10), "-", seq(10, 100, 10))))
+
+## Step 3 - Figure ----
 
 ### Shared color scale: forest cover (%) ----
 # CHANGED: the same gradient means the same forest cover in A, B and C,
@@ -81,4 +128,4 @@ fig_combined <- fig1 / (fig4a | fig4b) +
         legend.text = element_text(size = 8, family = "arial"))
 fig_combined
 
-ggsave("./Results/Figures/fig_combined.png", fig_combined, width = 9, height = 7, dpi = 300, bg = "white")
+ggsave(file.path(dir_output, "Figures", "fig_combined.png"), fig_combined, width = 9, height = 7, dpi = 300, bg = "white")
