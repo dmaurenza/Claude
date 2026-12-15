@@ -112,22 +112,22 @@ panel_sites <- c(list(sites_all),
 # check: number of sites in each panel (should differ between groups)
 print(tibble(panel = panel_titles, n_points = map_int(panel_sites, nrow)))
 
-# CHANGED: map A (all groups) larger than the others: it takes 2 rows x 2 columns,
-# B-G are smaller, 3 per row; one legend for all maps, below the figure
+# CHANGED: portrait layout. First band: map A (all groups, 2 rows x 2 columns)
+# with the shared legend on its right (H); then maps B-G, 3 per row
 fig_design <- "
-AABCD
-AAEFG
+AAH
+AAH
+BCD
+EFG
 "
 
 combine_panels <- function(panels){
-  wrap_plots(panels, design = fig_design) +
+  wrap_plots(c(panels, list(guide_area())), design = fig_design) + # guide_area() = H
     plot_layout(guides = "collect") &
     theme(plot.title = element_text(size = 10, face = "bold", margin = margin(0, 0, 2, 0)),
           plot.margin = margin(2, 4, 2, 2), # small margins around each map
-          legend.position = "bottom",       # CHANGED: legend below the maps
-          legend.box = "horizontal",        # the three legends side by side
-          legend.box.just = "top",
-          legend.direction = "vertical")    # items of each legend stacked
+          legend.box = "vertical",          # legends stacked, next to map A
+          legend.box.just = "left")
 }
 
 # north arrow and scale bar (panel A only)
@@ -226,18 +226,20 @@ fig_panels <- map2(panel_sites, fig_titles, sites_map)
 fig_panels[[1]] <- fig_panels[[1]] + map_annotations()
 
 # CHANGED: map A keeps the coordinates on both axes and a larger title;
-# small maps (B-G): latitude numbers hidden, longitude only on the bottom row (E-G)
+# small maps (B-G): latitude only on the left column (B, E), longitude only on the bottom row (E-G)
 fig_panels[[1]] <- fig_panels[[1]] +
   theme(plot.title = element_text(size = 12, face = "bold"))
 for(i in 2:length(fig_panels)){
-  fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.y = element_blank())
-  if(i <= 4) fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.x = element_blank())
+  first_col <- i %in% c(2, 5)   # B and E
+  bottom_row <- i >= 5          # E, F and G
+  if(!first_col) fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.y = element_blank())
+  if(!bottom_row) fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.x = element_blank())
 }
 
-fig_sites <- combine_panels(fig_panels) # A large on the left, B-G on the right, legend below
+fig_sites <- combine_panels(fig_panels) # A large with the legend beside it, B-G below
 fig_sites
 
-ggsave("Fig/Fig1_Sampling_sites.png", fig_sites, width = 12, height = 8, dpi = 600)
+ggsave("Fig/Fig1_Sampling_sites.png", fig_sites, width = 8, height = 11, dpi = 600) # CHANGED: portrait
 
 
 #rm(list = ls())
