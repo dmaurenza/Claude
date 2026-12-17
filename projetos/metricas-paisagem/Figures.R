@@ -112,22 +112,24 @@ panel_sites <- c(list(sites_all),
 # check: number of sites in each panel (should differ between groups)
 print(tibble(panel = panel_titles, n_points = map_int(panel_sites, nrow)))
 
-# CHANGED: portrait layout. First band: map A (all groups, 2 rows x 2 columns)
-# with the shared legend on its right (H); then maps B-G, 3 per row
-fig_design <- "
-AAH
-AAH
-BCD
-EFG
-"
+# CHANGED: map A (all groups) on the left; maps B-G on the right, 3 per row.
+# A map cannot be stretched (fixed latitude/longitude ratio), so the space each part
+# gets must match its shape, otherwise white space appears around the maps.
+# a_width = width of map A relative to the block of small maps:
+# increase it if there is white space above/below the small maps,
+# decrease it if there is white space beside map A
+a_width <- 0.65
 
 combine_panels <- function(panels){
-  wrap_plots(c(panels, list(guide_area())), design = fig_design) + # guide_area() = H
-    plot_layout(guides = "collect") &
+  small_maps <- wrap_plots(panels[-1], ncol = 3)
+  (panels[[1]] | small_maps) +
+    plot_layout(widths = c(a_width, 1), guides = "collect") &
     theme(plot.title = element_text(size = 10, face = "bold", margin = margin(0, 0, 2, 0)),
-          plot.margin = margin(2, 4, 2, 2), # small margins around each map
-          legend.box = "vertical",          # legends stacked, next to map A
-          legend.box.just = "left")
+          plot.margin = margin(2, 3, 2, 2), # small margins around each map
+          legend.position = "bottom",       # legend below the maps
+          legend.box = "horizontal",        # the three legends side by side
+          legend.box.just = "top",
+          legend.direction = "vertical")    # items of each legend stacked
 }
 
 # north arrow and scale bar (panel A only)
@@ -225,8 +227,8 @@ fig_titles <- paste0(LETTERS[seq_along(panel_titles)], ") ", panel_titles)
 fig_panels <- map2(panel_sites, fig_titles, sites_map)
 fig_panels[[1]] <- fig_panels[[1]] + map_annotations()
 
-# CHANGED: map A keeps the coordinates on both axes and a larger title;
-# small maps (B-G): latitude only on the left column (B, E), longitude only on the bottom row (E-G)
+# map A keeps the coordinates on both axes and a larger title;
+# CHANGED: small maps (B-G): latitude only on the left column (B, E), longitude only on the bottom row (E-G)
 fig_panels[[1]] <- fig_panels[[1]] +
   theme(plot.title = element_text(size = 12, face = "bold"))
 for(i in 2:length(fig_panels)){
@@ -236,10 +238,11 @@ for(i in 2:length(fig_panels)){
   if(!bottom_row) fig_panels[[i]] <- fig_panels[[i]] + theme(axis.text.x = element_blank())
 }
 
-fig_sites <- combine_panels(fig_panels) # A large with the legend beside it, B-G below
+fig_sites <- combine_panels(fig_panels) # A on the left, B-G on the right, legend below
 fig_sites
 
-ggsave("Fig/Fig1_Sampling_sites.png", fig_sites, width = 8, height = 11, dpi = 600) # CHANGED: portrait
+# CHANGED: height matched to the width, so the maps fill the figure
+ggsave("Fig/Fig1_Sampling_sites.png", fig_sites, width = 12, height = 7.4, dpi = 600)
 
 
 #rm(list = ls())
